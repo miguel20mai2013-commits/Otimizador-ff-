@@ -1,0 +1,55 @@
+name: Gerar APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Preparar projeto (aceita o projeto solto ou dentro de um .zip)
+        run: |
+          if [ -f settings.gradle.kts ]; then
+            echo "WORKDIR=." >> "$GITHUB_ENV"
+          else
+            Z=$(ls ./*.zip | head -n1)
+            mkdir -p _proj
+            unzip -q -o "$Z" -d _proj
+            S=$(find _proj -maxdepth 3 -name settings.gradle.kts | head -n1)
+            echo "WORKDIR=$(dirname "$S")" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Compilar APK
+        working-directory: ${{ env.WORKDIR }}
+        run: gradle assembleDebug --no-daemon
+
+      - name: Renomear APK
+        run: cp "${{ env.WORKDIR }}/app/build/outputs/apk/debug/app-debug.apk" OtimizadorFF.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OtimizadorFF-apk
+          path: OtimizadorFF.apk
+
+      - name: Publicar APK para baixar direto no celular
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Otimizador FF v${{ github.run_number }}
+          files: OtimizadorFF.apk
+          
